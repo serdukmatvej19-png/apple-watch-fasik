@@ -1,0 +1,38 @@
+workflows:
+  build-faceit-watch-ipa:
+    name: Build FACEIT Watch Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode Project
+        script: |
+          xcodegen generate
+      - name: Verify Xcode and SDKs
+        script: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Archive iOS App with Embedded watchOS App (Unsigned)
+        script: |
+          xcodebuild clean archive \
+            -project FaceitSteamWatch.xcodeproj \
+            -scheme FaceitSteamCompanion \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/FaceitSteamWatch.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO
+      - name: Package FaceitSteamWatch.ipa
+        script: |
+          mkdir -p build/Payload
+          cp -R build/FaceitSteamWatch.xcarchive/Products/Applications/FaceitSteamCompanion.app build/Payload/
+          ls -la build/Payload/FaceitSteamCompanion.app/Watch/
+          (cd build && zip -qr FaceitSteamWatch.ipa Payload)
+    artifacts:
+      - build/FaceitSteamWatch.ipa

@@ -1,0 +1,52 @@
+name: Build Unsigned IPA (iOS + watchOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Verify Xcode & SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Archive iOS App with Embedded watchOS App (Unsigned)
+        run: |
+          xcodebuild clean archive \
+            -project FaceitSteamWatch.xcodeproj \
+            -scheme FaceitSteamCompanion \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/FaceitSteamWatch.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO
+
+      - name: Package FaceitSteamWatch.ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/FaceitSteamWatch.xcarchive/Products/Applications/FaceitSteamCompanion.app build/Payload/
+          echo "Checking embedded Watch app bundle:"
+          ls -la build/Payload/FaceitSteamCompanion.app/Watch/
+          (cd build && zip -qr FaceitSteamWatch.ipa Payload)
+
+      - name: Upload FaceitSteamWatch.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceitSteamWatch-IPA
+          path: build/FaceitSteamWatch.ipa
+          retention-days: 30
